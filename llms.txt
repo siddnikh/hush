@@ -1,0 +1,36 @@
+# hush
+
+> macOS CLI + menu bar app that stops recurring interruption prompts at the source: keychain "wants to use your confidential information" dialogs (Chrome for Testing / Chromium "Chromium Safe Storage", cargo-rebuilt binaries), privacy (TCC) prompts that return after every rebuild, and Gatekeeper "unidentified developer" warnings. It prevents prompts; it cannot dismiss a dialog already on screen.
+
+Requirements: macOS 13+, Apple silicon or Intel. No sudo. Repo: https://github.com/siddnikh/hush
+
+## Install (non-interactive, idempotent)
+
+curl -fsSL https://raw.githubusercontent.com/siddnikh/hush/main/install.sh | sh -s -- --cli-only --no-launch
+export PATH="$HOME/.local/bin:$PATH"
+
+- Installs the CLI to ~/.local/bin/hush. Omit --cli-only to also install ~/Applications/Hush.app (menu bar app); omit --no-launch to open it.
+- Env equivalents: HUSH_CLI_ONLY=1 HUSH_NO_LAUNCH=1 HUSH_VERSION=vX.Y.Z HUSH_FROM_SOURCE=1. Locations: HUSH_PREFIX, HUSH_APP_DIR, HUSH_BIN_DIR.
+- If no release is downloadable it builds from source, which needs Xcode Command Line Tools; without them it exits non-zero with instructions (xcode-select --install opens a GUI dialog for the user).
+
+## Use
+
+All commands accept --json (single JSON object on stdout) and --yes (no confirmations). Non-zero exit on failure.
+
+- hush doctor --json : diagnose likely prompt sources and the fix for each. Start here.
+- Prefer fixes that change nothing: if doctor names a Chrome for Testing launcher reaching the real keychain, add --use-mock-keychain to that launcher's Chrome args.
+- hush fix chrome --password-stdin --yes --json : add the installed (ad-hoc signed) Chrome for Testing builds to the "Chromium Safe Storage" access and partition lists. Newly downloaded builds need it again. Needs the user's login keychain password on stdin; ask the user first; never put the password in argv. Use --dry-run to preview.
+- hush fix keychain --service <name> [--account <a>] --app <path>... --password-stdin --yes --json : trust specific programs for any generic keychain item.
+- hush undo [<backup-id>] --password-stdin --yes --json : list backups, or revert exactly one fix.
+- hush signing setup --yes --json : create the "Hush Local Signing" self-signed certificate (once; trusting it shows one macOS auth dialog, skip with --no-trust).
+- hush sign [--identity <name>] <path>... --yes --json : sign with a stable identifier so privacy (TCC) grants survive rebuilds. Keychain access only survives rebuilds with an Apple-issued identity (for example a free Apple Development certificate).
+- hush cargo install-runner --yes --json : make cargo run/test sign binaries automatically. hush cargo uninstall-runner reverses it.
+- hush unquarantine <path>... --yes --json : remove com.apple.quarantine (Gatekeeper warning).
+- hush version
+
+
+## Uninstall
+
+curl -fsSL https://raw.githubusercontent.com/siddnikh/hush/main/uninstall.sh | sh
+
+Leaves keychain access changes and the signing certificate in place; prints how to delete the certificate.

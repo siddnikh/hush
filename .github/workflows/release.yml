@@ -1,0 +1,38 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    # build.sh uses the swiftc on PATH, i.e. the runner's default Xcode.
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check tag matches Version.swift
+        run: |
+          v=$(sed -n 's/.*version *= *"\([^"]*\)".*/\1/p' Sources/HushCore/Version.swift | head -n 1)
+          if [ "v$v" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match Version.swift ($v)"
+            exit 1
+          fi
+
+      - name: Bundle
+        run: sh scripts/bundle.sh
+
+      - name: Check universal binaries
+        run: |
+          for bin in dist/hush dist/HushBar; do
+            lipo "$bin" -verify_arch arm64 x86_64
+          done
+          dist/hush version
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/*.zip dist/*.tar.gz --generate-notes

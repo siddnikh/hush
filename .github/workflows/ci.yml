@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    # macos-14 is arm64; x86_64 slices are cross-compiled by scripts/build.sh.
+    # build.sh uses whatever swiftc is on PATH, i.e. the runner's default Xcode.
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          xcode-select -p
+          swiftc --version
+
+      - name: Bundle
+        run: sh scripts/bundle.sh
+
+      - name: Check universal binaries
+        run: |
+          for bin in dist/hush dist/HushBar dist/Hush.app/Contents/MacOS/hush dist/Hush.app/Contents/MacOS/HushBar; do
+            archs=$(lipo -archs "$bin")
+            echo "$bin: $archs"
+            case " $archs " in *" arm64 "*) ;; *) echo "::error::$bin is missing arm64"; exit 1 ;; esac
+            case " $archs " in *" x86_64 "*) ;; *) echo "::error::$bin is missing x86_64"; exit 1 ;; esac
+          done
+
+      - name: Smoke test
+        run: |
+          dist/hush version
+          codesign --verify --deep --strict dist/Hush.app
+          plutil -lint dist/Hush.app/Contents/Info.plist
+
+      - name: Install script test
+        run: |
+          HUSH_PREFIX="$RUNNER_TEMP/hush-home" HUSH_ZIP=dist/hush-macos-universal.zip sh install.sh --no-launch
+          "$RUNNER_TEMP/hush-home/.local/bin/hush" version
+          HUSH_PREFIX="$RUNNER_TEMP/hush-home" sh uninstall.sh
+          test ! -e "$RUNNER_TEMP/hush-home/Applications/Hush.app"
+
+  shellcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: shellcheck -s sh install.sh uninstall.sh scripts/bundle.sh scripts/build.sh

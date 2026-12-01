@@ -37,8 +37,8 @@ build() { # name, sources...
 }
 
 CORE=$(find Sources/HushCore -name '*.swift')
-# shellcheck disable=SC2046
+# shellcheck disable=SC2046,SC2086
 build hush $CORE $(find Sources/hush -name '*.swift')
-# shellcheck disable=SC2046
+# shellcheck disable=SC2046,SC2086
 build HushBar $CORE $(find Sources/HushBar -name '*.swift')
 echo "built: $OUT/hush $OUT/HushBar"
