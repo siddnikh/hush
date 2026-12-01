@@ -10,7 +10,7 @@ permissions:
 jobs:
   release:
     # build.sh uses the swiftc on PATH, i.e. the runner's default Xcode.
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
 

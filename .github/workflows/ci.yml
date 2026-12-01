@@ -9,7 +9,7 @@ jobs:
   build:
     # macos-14 is arm64; x86_64 slices are cross-compiled by scripts/build.sh.
     # build.sh uses whatever swiftc is on PATH, i.e. the runner's default Xcode.
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
 
