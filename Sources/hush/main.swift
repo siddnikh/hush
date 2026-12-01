@@ -1,1 +1,1 @@
-import HushCore; print(Hush.version)
+print(Hush.version)
