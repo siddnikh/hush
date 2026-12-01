@@ -232,18 +232,28 @@ func authorizeKeychain(_ console: Console, id: String, service: String, account:
     guard let password = try console.password() else {
         throw HushError("The login keychain password is needed. Run in a terminal, or pass it with --password-stdin.")
     }
-    let backup = KeychainBackup(item: item, change: change, label: id)
-    try KeychainBackups.save(backup)
-    try item.apply(change, password: password)
-    guard let updated = try KeychainItemAccess.find(service: service, account: item.account) else {
-        throw HushError("The item disappeared after updating it.")
+    return try KeychainEditLock.withLock {
+        guard let current = try KeychainItemAccess.find(service: service, account: item.account) else {
+            throw HushError("The item disappeared before it could be updated.")
+        }
+        let pending = try current.plan(adding: programs)
+        if pending.isEmpty {
+            return console.finish(id, ok: true, "All \(programs.count) program(s) can already read \"\(service)\" without a prompt.",
+                                  ["changed": false, "programs": programs.map(\.path)])
+        }
+        let backup = KeychainBackup(item: current, change: pending, label: id)
+        try KeychainBackups.save(backup)
+        try current.apply(pending, password: password)
+        guard let updated = try KeychainItemAccess.find(service: service, account: item.account) else {
+            throw HushError("The item disappeared after updating it.")
+        }
+        let stillBlocked = programs.filter { !updated.allowsSilently($0) }
+        if !stillBlocked.isEmpty {
+            return console.finish(id, ok: false, "The change was saved (undo with hush undo \(backup.id)) but \(stillBlocked.count) program(s) are still not covered: \(stillBlocked.map(\.path).joined(separator: ", ")).")
+        }
+        return console.finish(id, ok: true, "\(programs.count) program(s) can now read \"\(service)\" without a prompt. Undo with: hush undo \(backup.id)",
+                              ["changed": true, "backup": backup.id, "plan": planObject])
     }
-    let stillBlocked = programs.filter { !updated.allowsSilently($0) }
-    if !stillBlocked.isEmpty {
-        return console.finish(id, ok: false, "The change was saved (undo with hush undo \(backup.id)) but \(stillBlocked.count) program(s) are still not covered: \(stillBlocked.map(\.path).joined(separator: ", ")).")
-    }
-    return console.finish(id, ok: true, "\(programs.count) program(s) can now read \"\(service)\" without a prompt. Undo with: hush undo \(backup.id)",
-                          ["changed": true, "backup": backup.id, "plan": planObject])
 }
 
 func undo(_ console: Console) throws -> Int32 {
@@ -278,10 +288,18 @@ func undo(_ console: Console) throws -> Int32 {
     guard let password = try console.password() else {
         throw HushError("The login keychain password is needed. Run in a terminal, or pass it with --password-stdin.")
     }
-    try item.apply(change, password: password)
-    backup.undone = Date()
-    try KeychainBackups.save(backup)
-    return console.finish("undo", ok: true, "Removed what \(backup.id) added to \"\(backup.service)\".")
+    return try KeychainEditLock.withLock {
+        guard let current = try KeychainItemAccess.find(service: backup.service, account: backup.account) else {
+            return console.finish("undo", ok: false, "The item \"\(backup.service)\" no longer exists.")
+        }
+        var pending = backup.undoChange
+        pending.removeRequirements = pending.removeRequirements.filter(current.trustedRequirementTexts.contains)
+        pending.removePartitions = pending.removePartitions.filter { (current.partitions ?? []).contains($0) }
+        if !pending.isEmpty { try current.apply(pending, password: password) }
+        backup.undone = Date()
+        try KeychainBackups.save(backup)
+        return console.finish("undo", ok: true, "Removed what \(backup.id) added to \"\(backup.service)\".")
+    }
 }
 
 func fixChrome(_ console: Console) throws -> Int32 {

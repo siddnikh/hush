@@ -36,6 +36,11 @@ jobs:
           codesign --verify --deep --strict dist/Hush.app
           plutil -lint dist/Hush.app/Contents/Info.plist
 
+      - name: Keychain simulation
+        run: |
+          ./sim/simulate-keychain.sh stress 10
+          ./sim/simulate-keychain.sh teardown
+
       - name: Install script test
         run: |
           HUSH_PREFIX="$RUNNER_TEMP/hush-home" HUSH_ZIP=dist/hush-macos-universal.zip sh install.sh --no-launch
@@ -48,4 +53,6 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: shellcheck
-        run: shellcheck -s sh install.sh uninstall.sh scripts/bundle.sh scripts/build.sh
+        run: |
+          shellcheck -s sh install.sh uninstall.sh scripts/bundle.sh scripts/build.sh
+          shellcheck sim/simulate-keychain.sh

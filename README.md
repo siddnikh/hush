@@ -80,6 +80,10 @@ sh scripts/bundle.sh     # also dist/Hush.app and the release zip/tarball
 
 The build uses plain `swiftc` rather than SwiftPM, because SwiftPM fails to load its manifest on some Command Line Tools installs. If no release has been published, `install.sh` falls back to this automatically.
 
+## Testing
+
+`sim/simulate-keychain.sh stress [N]` reproduces the Chrome for Testing problem against a throwaway keychain: a fake browser stores a secret, then N re-signed "updates" each try to read it. It checks that every update would prompt, that `hush fix keychain` makes it silent without changing the secret, that trust stays limited to the fixed builds, that wrong passwords and dry runs change nothing, that undo works, and that 16 concurrent fixes don't lose each other's changes. No dialogs appear. `sim/simulate-keychain.sh live` shows one real keychain dialog so you can watch the menu bar app catch it. `sim/simulate-keychain.sh teardown` removes everything.
+
 ## FAQ
 
 **Why can't it just hide the dialog?** Keychain and privacy prompts are drawn by system processes (`SecurityAgent`, `tccd`) that ordinary apps are deliberately not allowed to dismiss or click; anything that could would be malware's best friend. So hush works one step earlier: it changes the conditions that make macOS ask. A dialog already on screen still needs your answer.

@@ -17,9 +17,10 @@ public struct KeychainBackup: Codable {
     public init(item: KeychainItemAccess, change: KeychainItemAccess.Change, label: String) {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyyMMdd-HHmmss"
+        formatter.dateFormat = "yyyyMMdd-HHmmss-SSS"
         created = Date()
-        id = "\(formatter.string(from: created))-\(label)"
+        let suffix = String(format: "%04x", UInt16.random(in: 0...UInt16.max))
+        id = "\(formatter.string(from: created))-\(suffix)-\(label)"
         service = item.service
         account = item.account
         keychain = item.keychainPath
@@ -36,6 +37,21 @@ public struct KeychainBackup: Codable {
         change.removeRequirements = addedRequirements.filter { !beforeRequirements.contains($0) }
         change.removePartitions = addedPartitions.filter { !(beforePartitions ?? []).contains($0) }
         return change
+    }
+}
+
+/// Keychain ACL edits are read-modify-write, so concurrent hush runs would silently drop each other's additions.
+public enum KeychainEditLock {
+    public static func withLock<T>(_ body: () throws -> T) throws -> T {
+        let directory = "\(NSHomeDirectory())/Library/Application Support/hush"
+        try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true,
+                                                attributes: [.posixPermissions: 0o700])
+        let fd = open("\(directory)/keychain.lock", O_RDWR | O_CREAT, 0o600)
+        guard fd >= 0 else { throw HushError("Could not open the hush lock file: \(String(cString: strerror(errno)))") }
+        defer { close(fd) }
+        guard flock(fd, LOCK_EX) == 0 else { throw HushError("Could not lock the hush lock file: \(String(cString: strerror(errno)))") }
+        defer { flock(fd, LOCK_UN) }
+        return try body()
     }
 }
 
