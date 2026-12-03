@@ -1,0 +1,24 @@
+name: Diagnose keychain access edits
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["diag/**"]
+
+jobs:
+  diagnose:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel, macos-26]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build
+        run: ARCHS="$(uname -m)" ./scripts/build.sh
+      - name: Diagnose
+        run: ./sim/diagnose-acl.sh
+      - name: Stress
+        run: |
+          ./sim/simulate-keychain.sh stress 5 || true
+          ./sim/simulate-keychain.sh teardown
