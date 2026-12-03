@@ -31,5 +31,20 @@ out=$(printf '%s\n' "$PW" | HUSH_KEYCHAIN="$KC" "$HUSH" fix keychain --service "
 echo "hush fix keychain: $out"
 echo "fixed build reads silently: $([ "$(probe b)" = 0 ] && echo yes || echo NO)"
 
+clang -O -framework Security -framework CoreFoundation sim/acl-variants.c -o "$W/variants" || exit 1
+v() { echo "variant $1: $("$W/variants" "$KC" "$PW" "$S" "$@" 2>&1 | tail -1)"; }
+v noop
+v noop-unlock
+cp "$W/base" "$W/c"; codesign -f -s - --identifier dev.hush.diag.c "$W/c" 2>/dev/null
+v acl "$W/c"
+echo "  c after acl-only edit: $([ "$(probe c)" = 0 ] && echo silent || echo prompts)"
+parts=$(security dump-keychain -a "$KC" 2>/dev/null | sed -n 's/^ *description: \(.*cdhash:.*\)$/\1/p' | head -1 | tr -d ' ')
+security set-generic-password-partition-list -S "$parts,cdhash:$(cdhash "$W/c")" -s "$S" -a Sim -k "$PW" "$KC" >/dev/null 2>&1
+echo "  c after apple partition-list too (rc=$?): $([ "$(probe c)" = 0 ] && echo silent || echo prompts)"
+cp "$W/base" "$W/d"; codesign -f -s - --identifier dev.hush.diag.d "$W/d" 2>/dev/null
+parts=$(security dump-keychain -a "$KC" 2>/dev/null | sed -n 's/^ *description: \(.*cdhash:.*\)$/\1/p' | head -1 | tr -d ' ')
+security set-generic-password-partition-list -S "$parts,cdhash:$(cdhash "$W/d")" -s "$S" -a Sim -k "$PW" "$KC" >/dev/null 2>&1
+echo "  d after apple partition-list only (rc=$?): $([ "$(probe d)" = 0 ] && echo silent || echo prompts)"
+
 security delete-keychain "$KC"; rm -rf "$W"
 grep -l "hush-diag.keychain-db" "$HOME/Library/Application Support/hush/backups/"* 2>/dev/null | while read -r f; do rm -f "$f"; done
