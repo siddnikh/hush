@@ -46,5 +46,14 @@ parts=$(security dump-keychain -a "$KC" 2>/dev/null | sed -n 's/^ *description: 
 security set-generic-password-partition-list -S "$parts,cdhash:$(cdhash "$W/d")" -s "$S" -a Sim -k "$PW" "$KC" >/dev/null 2>&1
 echo "  d after apple partition-list only (rc=$?): $([ "$(probe d)" = 0 ] && echo silent || echo prompts)"
 
+S2="Hush Diag Recreated"
+cp "$W/base" "$W/e"; codesign -f -s - --identifier dev.hush.diag.e "$W/e" 2>/dev/null
+security add-generic-password -s "$S2" -a Sim -w "recreated-secret" -T "$W/e" "$KC" >/dev/null 2>&1
+echo "recreate with -T: add rc=$?"
+security set-generic-password-partition-list -S "apple-tool:,apple:,cdhash:$(cdhash "$W/e")" -s "$S2" -a Sim -k "$PW" "$KC" >/dev/null 2>&1
+echo "  partition rc=$?"
+got=$("$W/e" "$KC" "$S2" probe 2>/dev/null)
+echo "  e reads recreated item silently: $([ "$got" = recreated-secret ] && echo yes || echo "NO ($got)")"
+
 security delete-keychain "$KC"; rm -rf "$W"
 grep -l "hush-diag.keychain-db" "$HOME/Library/Application Support/hush/backups/"* 2>/dev/null | while read -r f; do rm -f "$f"; done
