@@ -111,6 +111,7 @@ enum PromptClassifier {
     }
 
     private static func keychainFix(item: String?, requester: String?) -> FixCommand? {
+        if KeychainPolicy.refusesAccessEdits { return nil }
         if item == "Chromium Safe Storage" { return FixCommand(args: ["fix", "chrome"]) }
         // Re-signing cannot help here: keychain partitions only give Apple-issued
         // certificates a teamid that survives rebuilds, so trust this exact build.

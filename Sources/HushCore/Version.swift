@@ -1,1 +1,1 @@
-public enum Hush { public static let version = "0.1.1" }
+public enum Hush { public static let version = "0.1.2" }

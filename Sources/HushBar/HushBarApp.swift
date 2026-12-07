@@ -24,6 +24,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var termSource: DispatchSourceSignal?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if let dir = PreviewRenderer.outputDirectory {
+            MainActor.assumeIsolated { PreviewRenderer.run(into: dir) }
+            exit(0)
+        }
         // Writing a password to a CLI that already exited would otherwise kill the app with SIGPIPE.
         signal(SIGPIPE, SIG_IGN)
         // Route SIGTERM through a normal quit so the `log stream` child is stopped instead of orphaned.

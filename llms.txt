@@ -4,6 +4,12 @@
 
 Requirements: macOS 13+, Apple silicon or Intel. No sudo. Repo: https://github.com/siddnikh/hush
 
+## Compatibility
+
+- Keychain fixes (fix chrome, fix keychain) verified on macOS 14.5 and 15.x. macOS 13 untested.
+- macOS 26.4 and later refuses them (Apple no longer lets programs add an app to an existing keychain item's access list, even with the correct password): hush exits non-zero and changes nothing. Verified on 26.6.1 and 26.7.2; 26.0 to 26.3 and 27 untested. Use --use-mock-keychain instead.
+- Everything else (doctor, --use-mock-keychain advice, unquarantine, sign, cargo runner, menu bar app) works on every version.
+
 ## Install (non-interactive, idempotent)
 
 curl -fsSL https://raw.githubusercontent.com/siddnikh/hush/main/install.sh | sh -s -- --cli-only --no-launch
@@ -15,19 +21,18 @@ export PATH="$HOME/.local/bin:$PATH"
 
 ## Use
 
-All commands accept --json (single JSON object on stdout) and --yes (no confirmations). Non-zero exit on failure.
+All commands accept --json (single JSON object on stdout) and --yes (no confirmations). Non-zero exit on failure. --dry-run previews fix, undo, cargo and unquarantine.
 
 - hush doctor --json : diagnose likely prompt sources and the fix for each. Start here.
-- Prefer fixes that change nothing: if doctor names a Chrome for Testing launcher reaching the real keychain, add --use-mock-keychain to that launcher's Chrome args.
-- hush fix chrome --password-stdin --yes --json : add the installed (ad-hoc signed) Chrome for Testing builds to the "Chromium Safe Storage" access and partition lists. Newly downloaded builds need it again. Needs the user's login keychain password on stdin; ask the user first; never put the password in argv. Use --dry-run to preview.
+- Prefer fixes that change nothing: if doctor names a Chrome for Testing launcher reaching the real keychain, add --use-mock-keychain to that launcher's Chrome args. Works on every macOS version and keeps test browsers out of the real keychain.
+- hush fix chrome --password-stdin --yes --json : add the installed (ad-hoc signed) Chrome for Testing builds to the "Chromium Safe Storage" access and partition lists. Newly downloaded builds need it again. Needs the user's login keychain password on stdin (printf '%s\n' "$LOGIN_PASSWORD" | hush fix chrome ...); ask the user first; never put the password in argv. Use --dry-run to preview. Refused by macOS 26.4+.
 - hush fix keychain --service <name> [--account <a>] --app <path>... --password-stdin --yes --json : trust specific programs for any generic keychain item.
 - hush undo [<backup-id>] --password-stdin --yes --json : list backups, or revert exactly one fix.
 - hush signing setup --yes --json : create the "Hush Local Signing" self-signed certificate (once; trusting it shows one macOS auth dialog, skip with --no-trust).
 - hush sign [--identity <name>] <path>... --yes --json : sign with a stable identifier so privacy (TCC) grants survive rebuilds. Keychain access only survives rebuilds with an Apple-issued identity (for example a free Apple Development certificate).
-- hush cargo install-runner --yes --json : make cargo run/test sign binaries automatically. hush cargo uninstall-runner reverses it.
+- hush cargo install-runner [--identity <name>] --yes --json : make cargo run/test sign binaries automatically. hush cargo uninstall-runner reverses it.
 - hush unquarantine <path>... --yes --json : remove com.apple.quarantine (Gatekeeper warning).
 - hush version
-
 
 ## Uninstall
 

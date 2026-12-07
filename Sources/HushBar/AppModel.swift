@@ -29,6 +29,7 @@ final class AppModel: ObservableObject {
 
     @Published private(set) var prompts: [CaughtPrompt] = HistoryStore.load()
     @Published private(set) var doctor: DoctorState = .idle
+    @Published private(set) var lastReport: HushCLI.DoctorReport?
     @Published private(set) var axTrusted = DialogReader.isTrusted
     @Published private(set) var logAvailable = true
     @Published private(set) var runningFix: FixCommand?
@@ -112,7 +113,39 @@ final class AppModel: ObservableObject {
 
     private func refreshDoctor() async {
         doctor = .running
-        do { doctor = .loaded(try await HushCLI.doctor()) } catch { doctor = .failed(error.localizedDescription) }
+        do {
+            let report = try await HushCLI.doctor()
+            lastReport = report
+            doctor = .loaded(report)
+        } catch {
+            doctor = .failed(error.localizedDescription)
+        }
+    }
+
+    var isCheckingHealth: Bool {
+        if case .running = doctor { return true }
+        return false
+    }
+
+    var problemChecks: [HushCLI.DoctorCheck] { lastReport?.checks.filter { $0.state == .problem } ?? [] }
+
+    var openPrompts: [CaughtPrompt] { prompts.filter { !$0.resolved && $0.fix != nil } }
+
+    var thingsToFix: Int { problemChecks.count + openPrompts.count }
+
+    var oneClickFixes: Int { problemChecks.filter { $0.fixCommand != nil }.count + openPrompts.count }
+
+    var promptsCaught: Int { prompts.reduce(0) { $0 + $1.count } }
+
+    func loadPreview(prompts: [CaughtPrompt], report: HushCLI.DoctorReport?, doctor: DoctorState,
+                     banner: Banner?, axTrusted: Bool, logAvailable: Bool, runningFix: FixCommand? = nil) {
+        self.prompts = prompts
+        lastReport = report
+        self.doctor = doctor
+        self.banner = banner
+        self.axTrusted = axTrusted
+        self.logAvailable = logAvailable
+        self.runningFix = runningFix
     }
 
     func requestFix(_ command: FixCommand, title: String, successTitle: String) {

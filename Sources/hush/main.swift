@@ -228,6 +228,9 @@ func authorizeKeychain(_ console: Console, id: String, service: String, account:
     if console.options.dryRun {
         return console.finish(id, ok: true, "Dry run: nothing was changed.", ["dryRun": true, "plan": planObject])
     }
+    if KeychainPolicy.refusesAccessEdits {
+        return console.finish(id, ok: false, "Nothing was changed. \(KeychainPolicy.explanation)", ["refusedByMacOS": true])
+    }
     guard try console.confirm("Apply this change?") else { return console.finish(id, ok: false, "Cancelled; nothing was changed.") }
     guard let password = try console.password() else {
         throw HushError("The login keychain password is needed. Run in a terminal, or pass it with --password-stdin.")

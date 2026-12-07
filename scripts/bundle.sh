@@ -16,6 +16,7 @@ rm -rf "$APP" dist/hush-macos-universal.zip dist/hush-cli-macos-universal.tar.gz
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp dist/HushBar "$APP/Contents/MacOS/HushBar"
 cp dist/hush "$APP/Contents/MacOS/hush"
+cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -26,6 +27,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleName</key><string>Hush</string>
   <key>CFBundleDisplayName</key><string>Hush</string>
   <key>CFBundleExecutable</key><string>HushBar</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>CFBundleShortVersionString</key><string>$VERSION</string>

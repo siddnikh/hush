@@ -68,8 +68,12 @@ public enum HushDoctor {
                              detail: "All \(builds.count) installed Chrome for Testing builds can read it without a prompt. A newly downloaded build will prompt until you run hush fix chrome again.",
                              fix: nil)
         }
+        let prompting = "\(blocked.count) of \(builds.count) installed Chrome for Testing builds will trigger a keychain prompt: \(blocked.joined(separator: ", "))."
+        if KeychainPolicy.refusesAccessEdits {
+            return HushCheck(id: id, title: title, status: .problem, detail: "\(prompting) \(KeychainPolicy.explanation)", fix: nil)
+        }
         return HushCheck(id: id, title: title, status: .problem,
-                         detail: "\(blocked.count) of \(builds.count) installed Chrome for Testing builds will trigger a keychain prompt: \(blocked.joined(separator: ", ")). Best fix: launch them with --use-mock-keychain (see Chrome for Testing launchers). Otherwise hush fix chrome adds just these builds to the item's access list.",
+                         detail: "\(prompting) Best fix: launch them with --use-mock-keychain (see Chrome for Testing launchers). Otherwise hush fix chrome adds just these builds to the item's access list.",
                          fix: "hush fix chrome")
     }
 

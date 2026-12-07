@@ -56,6 +56,19 @@ stress() {
   echo "Throwaway keychain: $KC (password: $KC_PW)"
   echo "browser-0 created the secret. Simulating $n browser updates."
 
+  if [ "$(printf '%s\n26.4\n' "$(sw_vers -productVersion)" | sort -V | head -1)" = 26.4 ]; then
+    echo; echo "macOS $(sw_vers -productVersion) refuses keychain access edits; checking hush declines safely"
+    build browser-1
+    out=$(fix --app "$WORK/browser-1")
+    if echo "$out" | grep -q '"refusedByMacOS":true'; then ok "hush refuses up front with an explanation"; else bad "refusal: $out"; fi
+    check "  ...and nothing changed" "$(probe_rc browser-1)" 3
+    check "  ...owner still reads" "$(probe browser-0)" "$SECRET"
+    out=$(printf '%s\n' "$KC_PW" | hush_kc fix keychain --service "$SERVICE" --app "$WORK/browser-1" --password-stdin --dry-run --json 2>/dev/null | tail -1)
+    if echo "$out" | grep -q '"dryRun":true'; then ok "--dry-run still shows the plan"; else bad "dry run: $out"; fi
+    echo; echo "Result: $pass passed, $fail failed"
+    [ "$fail" = 0 ]; return
+  fi
+
   echo; echo "1. Each update prompts, hush fixes it, the secret survives"
   start=$(date +%s)
   for i in $(seq 1 "$n"); do
