@@ -143,7 +143,7 @@ struct HelpView: View {
             NoteRow(symbol: "macwindow", tint: .secondary,
                     text: "A macOS dialog that's already on screen can't be hidden. hush prevents the next ones.")
             NoteRow(symbol: "exclamationmark.triangle.fill", tint: Palette.warn,
-                    text: "On macOS 26.4 and later, apps can no longer add programs to a keychain item's access list, so the keychain fixes work on macOS 13 to 15 only. The best fix there is launching test browsers with \u{2011}\u{2011}use\u{2011}mock\u{2011}keychain.",
+                    text: "On macOS 26.4 and later, apps can no longer add programs to a keychain item's access list, so the keychain fixes only work on earlier versions (tested on macOS 14 and 15). The best fix there is launching test browsers with \u{2011}\u{2011}use\u{2011}mock\u{2011}keychain.",
                     badge: Self.isNewKeychainRules ? "Applies to this Mac" : nil)
         }
     }
