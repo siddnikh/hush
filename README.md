@@ -1,81 +1,88 @@
-<p align="center"><img src="assets/icon-256.png" width="128" alt="hush icon"></p>
+<p align="center">
+  <img src="assets/icon-256.png" width="128" alt="hush icon">
+</p>
 
-# hush
+<h1 align="center">hush</h1>
 
-Stop macOS from interrupting you with the same permission prompts over and over.
+<p align="center"><strong>Stop macOS prompts from stealing your focus.</strong></p>
 
-You start a Puppeteer script, a Playwright test or an AI agent's browser, switch back to your editor, and macOS steals focus to ask:
+<p align="center">
+  <a href="https://github.com/siddnikh/hush/releases/latest"><img src="https://img.shields.io/github/v/release/siddnikh/hush" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/siddnikh/hush" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/macOS-13%2B-blue" alt="macOS 13+">
+  <img src="https://img.shields.io/badge/Apple%20silicon%20%2B%20Intel-universal-lightgrey" alt="Apple silicon and Intel">
+</p>
+
+You start a Puppeteer script, a Playwright test or an AI agent's browser, switch back to your editor, and this pops up:
 
 > "Google Chrome for Testing" wants to use your confidential information stored in "Chromium Safe Storage" in your keychain.
 
-You click "Always Allow". It comes back with the next browser download. The same thing happens with your own Rust or Swift dev builds: every rebuild re-asks for keychain access, Accessibility or Screen Recording, because macOS treats each new build as a different app.
+Your own Rust and Swift dev builds do the same thing: every rebuild re-asks for keychain access, Accessibility or Screen Recording. Downloaded tools get "cannot be opened because it is from an unidentified developer".
 
-hush fixes the cause so those prompts stop appearing. It is a command-line tool plus an optional menu bar app.
+Clicking "Always Allow" doesn't stick, because macOS treats every new build as a new app. hush fixes the cause, so the next prompt never shows up.
+
+<p align="center">
+  <img src="assets/screenshot-menu.png" width="380" alt="The hush menu bar app showing recent prompts and one-click fixes">
+</p>
+
+## Install
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/siddnikh/hush/main/install.sh | sh
 hush doctor
 ```
 
-No sudo. Works on Apple silicon and Intel. Installs `Hush.app` to `~/Applications` and the `hush` command to `~/.local/bin`. Check [Compatibility](#compatibility) first if you are on macOS 26.
+No sudo. Installs `~/Applications/Hush.app` (menu bar app) and `~/.local/bin/hush` (CLI), as one universal binary for Apple silicon and Intel. The app isn't notarized, but files downloaded with `curl` carry no quarantine flag, so Gatekeeper doesn't complain. On macOS 26.4 or later, read [Compatibility](#compatibility) first.
 
-## What it fixes
+## What it does
 
-**Chrome for Testing keychain prompts (Puppeteer, Playwright, agent browsers).** Chrome for Testing is signed without a developer certificate (Apple calls this "ad-hoc" signing), so macOS sees every downloaded version as a brand-new app, and your "Always Allow" only applied to the old one.
-- Best fix: launch the browser with `--use-mock-keychain`, which keeps test browsers out of your real keychain entirely. Puppeteer and Playwright pass it by default, but tools that override the default arguments drop it. `hush doctor` tells you which launcher is reaching your real keychain.
-- Otherwise: `hush fix chrome` adds the Chrome for Testing builds installed right now to the allow list of that one keychain item. A newly downloaded version needs `hush fix chrome` again.
+- **Menu bar app.** Catches keychain, Gatekeeper and privacy prompts, names the app that caused each one, and offers a one-click permanent fix.
+- **`hush doctor`.** Finds what will prompt on your Mac and explains why.
+- **Chrome for Testing keychain prompts.** The best fix is launching the browser with `--use-mock-keychain`, which keeps test browsers out of your real keychain. Puppeteer and Playwright pass it by default, and `hush doctor` detects launchers that drop it. Otherwise, `hush fix chrome` adds only the builds installed on your Mac to the "Chromium Safe Storage" item's allowed apps. It never allows all apps and never reads, copies or deletes the secret. It shows the change first, backs up the old state, and `hush undo` reverts it.
+- **Rust and Swift rebuilds.** `hush signing setup` plus `hush cargo install-runner` sign each build with a stable local certificate, so privacy permissions survive rebuilds. Keeping keychain access across rebuilds needs a certificate issued by Apple, such as a free Apple Development certificate (`hush cargo install-runner --identity "Apple Development: ..."`).
+- **Gatekeeper warnings.** `hush unquarantine <path>` shows where a file came from, then removes the quarantine flag.
 
-**Keychain prompts for your own Rust or Swift builds.** Every `cargo build` produces a new ad-hoc signature, so the keychain sees a stranger.
-- `hush fix keychain --service <item> --app <binary>` allows one specific build.
-- To make keychain access survive rebuilds you need a certificate issued by Apple. A free "Apple Development" certificate from Xcode works: `hush cargo install-runner --identity "Apple Development: ..."`. A self-signed certificate is not enough for the keychain.
+A dialog that's already on screen can't be hidden by any app; macOS doesn't allow it. hush stops the next ones.
 
-**Privacy prompts (Accessibility, Screen Recording, Files and Folders) after every rebuild.** macOS ties these grants to the app's code signature, which changes on every build.
-- `hush signing setup` creates a local signing certificate once. `hush sign`, or the cargo runner from `hush cargo install-runner`, then signs each build with it and a fixed identifier, so macOS recognizes the rebuild as the same app.
-
-**Gatekeeper's "cannot be opened because it is from an unidentified developer".** The downloaded file carries a quarantine flag.
-- `hush unquarantine <path>` shows where the file came from, then removes the flag.
-
-The menu bar app watches for prompts that still get through and offers the matching one-click fix, so the next one does not happen.
-
-hush prevents future prompts. It cannot dismiss or click a dialog that is already on screen (see the [FAQ](#faq)).
-
-## Compatibility
-
-The keychain fixes (`hush fix chrome` and `hush fix keychain`) depend on what macOS allows:
-
-| macOS | Keychain fixes |
-| --- | --- |
-| 13 | Untested |
-| 14.5 (Apple silicon) | Works |
-| 15.7.9 (Intel), 15.8.2 (Apple silicon) | Works |
-| 26.0 to 26.3 | Untested |
-| 26.6.1 (Intel), 26.7.2 (Apple silicon) | Does not work |
-| 27 | Untested |
-
-Since macOS 26.4, Apple blocks programs from adding an app to an existing keychain item's allow list, even when given the correct password. Apple describes this as part of a [security hardening effort](https://developer.apple.com/forums/thread/821894). On those versions hush detects the refusal and changes nothing.
-
-Everything else works on every version: `hush doctor`, the `--use-mock-keychain` fix (the best fix for test browsers anyway), `hush unquarantine`, `hush sign` and the cargo runner for privacy prompts, and the menu bar app.
+<details>
+<summary>The in-app help window</summary>
+<p align="center"><img src="assets/screenshot-help.png" width="320" alt="hush help window explaining status chips, prompt kinds and fixes"></p>
+</details>
 
 ## Usage
 
 ```sh
-hush doctor                       # what on this Mac is likely to prompt, and the fix for each
+hush doctor                       # what will prompt on this Mac, and the fix for each
 hush fix chrome                   # allow installed Chrome for Testing builds (asks for your login password)
 hush fix keychain --service "My Service" --app ./target/debug/mytool   # same, for any keychain item and app
 hush undo                         # list backups; hush undo <id> reverts exactly one fix
 hush signing setup                # create the local signing certificate (once)
 hush sign target/debug/mytool     # sign a binary with it
-hush cargo install-runner         # make `cargo run` / `cargo test` sign automatically
+hush cargo install-runner         # make cargo run / cargo test sign automatically
 hush cargo uninstall-runner       # undo that
 hush unquarantine ~/Downloads/SomeTool.app
-hush version
 ```
 
-Every command accepts `--json` for machine-readable output and `--yes` to skip confirmations. `fix`, `undo`, `cargo` and `unquarantine` also accept `--dry-run`, which prints the exact change and does nothing.
+Every command accepts `--json` and `--yes`. `fix`, `undo`, `cargo` and `unquarantine` also accept `--dry-run`, which prints the exact change and does nothing.
+
+## Compatibility
+
+The keychain fixes (`hush fix chrome`, `hush fix keychain`) depend on what macOS allows:
+
+| macOS | Keychain fixes |
+| --- | --- |
+| 14.5 (Apple silicon) | Works, and used for real on a 14.5 Mac |
+| 15.7.9 (Intel), 15.8.2 (Apple silicon) | Works |
+| 26.4 and later (tested 26.6.1 Intel, 26.7.2 Apple silicon) | Declined |
+| 13, 26.0 to 26.3, 27 | Untested |
+
+Since macOS 26.4, Apple no longer lets apps add programs to an existing keychain item's access list ([Apple developer forums](https://developer.apple.com/forums/thread/821894)). On those versions hush explains this and changes nothing.
+
+Everything else works on all versions: `hush doctor`, the `--use-mock-keychain` advice, the menu bar app, `hush unquarantine` and signing.
 
 ## For AI agents
 
-Install the CLI only, without opening the menu bar app and without any prompt:
+Install the CLI only, silently, without opening the menu bar app:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/siddnikh/hush/main/install.sh | sh -s -- --cli-only --no-launch
@@ -94,13 +101,19 @@ hush unquarantine --yes --json /path/to/App.app
 
 Rules for agents:
 - Run `hush doctor --json` first. If it names a launcher that reaches the real keychain, add `--use-mock-keychain` to that launcher's Chrome arguments. This changes nothing in the keychain and works on every macOS version.
-- `fix chrome` and `fix keychain` change keychain access and need the user's login keychain password. Ask the user before running them, and pass the password on stdin, never as a command-line argument. Without a password they fail with a clear error; hush never opens a macOS dialog to ask for it.
+- `fix chrome` and `fix keychain` change keychain access and need the user's login keychain password. Ask the user before running them, and pass the password on stdin with `--password-stdin`, never as a command-line argument. Without a password they fail with a clear error; hush never opens a macOS dialog to ask for it. Use `--dry-run` to preview.
 - On macOS 26.4 and later the keychain fixes are refused by macOS and exit non-zero without changing anything. Fall back to `--use-mock-keychain`.
 - `hush signing setup` shows one macOS authentication dialog to trust the certificate. Pass `--no-trust` to skip it.
 
 There is also a summary for agents in [`llms.txt`](llms.txt).
 
-The installer never prompts and is safe to re-run; re-running it upgrades. Flags and their environment variable equivalents: `--cli-only` (`HUSH_CLI_ONLY=1`), `--no-launch` (`HUSH_NO_LAUNCH=1`), `--version v0.1.0` (`HUSH_VERSION=v0.1.0`), `--from-source` (`HUSH_FROM_SOURCE=1`). Change install locations with `HUSH_PREFIX`, `HUSH_APP_DIR` and `HUSH_BIN_DIR`.
+The installer never prompts and is safe to re-run; re-running it upgrades. Flags and their environment variable equivalents: `--cli-only` (`HUSH_CLI_ONLY=1`), `--no-launch` (`HUSH_NO_LAUNCH=1`), `--version v0.1.2` (`HUSH_VERSION=v0.1.2`), `--from-source` (`HUSH_FROM_SOURCE=1`). Change install locations with `HUSH_PREFIX`, `HUSH_APP_DIR` and `HUSH_BIN_DIR`.
+
+## Safety and privacy
+
+- No network calls, apart from the installer downloading the release. No telemetry.
+- Passwords are read only from stdin and never stored.
+- Every change can be previewed with `--dry-run` and undone with `hush undo` (keychain) or `hush cargo uninstall-runner`.
 
 ## Uninstall
 
@@ -108,7 +121,7 @@ The installer never prompts and is safe to re-run; re-running it upgrades. Flags
 curl -fsSL https://raw.githubusercontent.com/siddnikh/hush/main/uninstall.sh | sh
 ```
 
-This quits the app and removes the cargo runner, `Hush.app` and the CLI. It leaves keychain access changes and the signing certificate in place, and prints the command to delete the certificate.
+This removes the app, the CLI and the cargo runner. Keychain access changes and the signing certificate stay; it prints the command to delete the certificate.
 
 ## Build from source
 
@@ -120,31 +133,15 @@ sh scripts/build.sh      # universal dist/hush and dist/HushBar
 sh scripts/bundle.sh     # also dist/Hush.app and the release zip/tarball
 ```
 
-The build uses plain `swiftc` rather than Swift Package Manager, which fails to load its manifest on some Command Line Tools installs. If no release has been published, `install.sh` falls back to building from source automatically.
+The build uses plain `swiftc`, not Swift Package Manager.
 
 ## Testing
 
-`sim/simulate-keychain.sh stress [N]` reproduces the Chrome for Testing problem in a throwaway keychain, without showing any dialogs. A fake browser stores a secret, then N re-signed "updates" each try to read it. The script checks that:
-- every update would prompt, and `hush fix keychain` makes it silent without changing the secret;
-- access stays limited to the fixed builds;
-- wrong passwords and dry runs change nothing, and undo works;
-- 16 fixes running at once don't lose each other's changes.
+`sim/simulate-keychain.sh stress [N]` reproduces the Chrome for Testing problem in a throwaway keychain, with no dialogs. A fake browser stores a secret, then N re-signed "updates" try to read it. It checks that the fix makes every update silent without touching the secret, that access stays limited to the fixed builds, that wrong passwords and dry runs change nothing, that undo works, and that 16 concurrent fixes don't lose each other's changes.
 
-`sim/simulate-keychain.sh live` shows one real keychain dialog so you can watch the menu bar app catch it. `sim/simulate-keychain.sh teardown` removes everything.
+## Contributing
 
-## FAQ
-
-**Why can't it just hide the dialog?** Keychain and privacy prompts are drawn by system processes that ordinary apps are deliberately not allowed to dismiss or click. Anything that could would be malware's best friend. So hush works one step earlier and changes the conditions that make macOS ask. A dialog already on screen still needs your answer.
-
-**Is it safe? What does `fix chrome` change?** It touches one keychain item, "Chromium Safe Storage" (the key Chromium uses to encrypt its local cookies). It adds the specific Chrome for Testing builds on your Mac to that item's two allow lists: the classic access list, and the "partition list" that newer macOS also checks for login keychain items. It does not open the item to all apps, and it never reads, copies or deletes the secret. It shows the exact change and asks before applying it, backs up the previous state, and `hush undo <id>` removes exactly what it added. macOS requires your login keychain password to edit these lists, which is why it asks.
-
-**Why not just "Allow all applications"?** It would let any program on your Mac decrypt that browser's sessions. It also doesn't work on modern macOS, because ad-hoc signed apps must still match the partition list exactly. hush deliberately doesn't offer it.
-
-**Why does a new Chrome for Testing version prompt again?** Each version is ad-hoc signed, so it is a new identity, and no keychain setting can safely trust future builds. That's why `hush doctor` recommends `--use-mock-keychain` as the real fix.
-
-**What does `signing setup` create?** A self-signed certificate named "Hush Local Signing", trusted for code signing on your Mac only. It keeps privacy grants (Accessibility, Screen Recording and so on) working across rebuilds. It does not keep keychain access across rebuilds; only certificates issued by Apple can.
-
-**Why isn't the app notarized?** Notarization needs a paid Apple Developer ID, which this project does not have, so the app is ad-hoc signed. Files fetched with `curl` don't get the quarantine flag, so the installer doesn't trigger Gatekeeper, and it also strips the flag just in case. If you download the zip with a browser instead, run `xattr -dr com.apple.quarantine ~/Applications/Hush.app` or right-click the app and choose Open.
+Issues and pull requests are welcome. See [AGENTS.md](AGENTS.md) for the layout and conventions (it's written for AI coding agents and humans alike).
 
 ## License
 

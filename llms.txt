@@ -6,7 +6,7 @@ Requirements: macOS 13+, Apple silicon or Intel. No sudo. Repo: https://github.c
 
 ## Compatibility
 
-- Keychain fixes (fix chrome, fix keychain) verified on macOS 14.5 and 15.x. macOS 13 untested.
+- Keychain fixes (fix chrome, fix keychain) verified on macOS 14.5 (Apple silicon), 15.7.9 (Intel) and 15.8.2 (Apple silicon). macOS 13 untested.
 - macOS 26.4 and later refuses them (Apple no longer lets programs add an app to an existing keychain item's access list, even with the correct password): hush exits non-zero and changes nothing. Verified on 26.6.1 and 26.7.2; 26.0 to 26.3 and 27 untested. Use --use-mock-keychain instead.
 - Everything else (doctor, --use-mock-keychain advice, unquarantine, sign, cargo runner, menu bar app) works on every version.
 
@@ -33,6 +33,10 @@ All commands accept --json (single JSON object on stdout) and --yes (no confirma
 - hush cargo install-runner [--identity <name>] --yes --json : make cargo run/test sign binaries automatically. hush cargo uninstall-runner reverses it.
 - hush unquarantine <path>... --yes --json : remove com.apple.quarantine (Gatekeeper warning).
 - hush version
+
+## Safety
+
+No network calls except the installer download; no telemetry. Passwords only via --password-stdin, never stored. Every change previewable (--dry-run) and undoable (hush undo, hush cargo uninstall-runner).
 
 ## Uninstall
 
